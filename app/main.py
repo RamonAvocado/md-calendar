@@ -2,7 +2,7 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from app.calendar_syntax.day import HOUR_SPLIT, SPECIAL_CHARACTER
+from app.calendar_syntax.day import HOUR_SPLIT, TASK_REGION, SPECIAL_CHARACTER
 
 CALENDAR_LOCATION = "calendar_test"
 CWD = os.getcwd()
@@ -13,24 +13,50 @@ def get_hours():
 
 
 class Task:
-    def __init__(self, start_time: str, end_time: str, location: Path | None):
+    def __init__(
+        self,
+        name: str,
+        description: str,
+        start_time: str,
+        end_time: str,
+        location: Path | None,
+    ):
+        self.name = name
+        self.description = description
         self.start_time = start_time
         self.end_time = end_time
 
         if location:
             self._save(location)
 
-    def _save(self, location: Path):
-        print("location", location)
-        with location.open("r", encoding="utf-8") as f:
-            lines = f.readlines()
-            # nuevo = l[:5] + "laskjda" + l[5:]
-            print(lines)
-            lines.insert(2, "laksjdlajsd")
-            print(lines)
+    def _create_task_text(self, *, with_desc: bool = False):
+        tt = TASK_REGION.replace(SPECIAL_CHARACTER, self.name)
+        if with_desc:
+            tt += self.description + "\n"
+        return tt
 
-        # with self.location.open("w", encoding="utf-8") as f:
-        #     f..
+    def _save(self, location: Path):
+        def add_task(hour: str, with_desc: bool = False) -> str:
+            hour_string = HOUR_SPLIT.replace(SPECIAL_CHARACTER, hour)
+            with location.open("r", encoding="utf-8") as f:
+                text = f.read()
+                last_index = text.find(hour_string) + len(hour_string)
+                previous_text = text[:last_index]
+                rest_text = text[last_index:]
+                return (
+                    previous_text
+                    + "\n"
+                    + self._create_task_text(with_desc=with_desc)
+                    + rest_text
+                )
+
+        new_text_start = add_task(self.start_time, with_desc=True)
+        with location.open("w", encoding="utf-8") as f:
+            f.write(new_text_start)
+
+        new_text_end = add_task(self.end_time)
+        with location.open("w", encoding="utf-8") as f:
+            f.write(new_text_end)
 
 
 class CalendarEntry:
@@ -62,16 +88,23 @@ class CalendarEntry:
         with self.location.open("w", encoding="utf-8") as f:
             for hour in get_hours():
                 f.write(HOUR_SPLIT.replace(SPECIAL_CHARACTER, hour))
+                f.write("\n")
 
     def save_task(self, start_time: str, end_time: str):
         self.tasks.append(
-            Task(start_time=start_time, end_time=end_time, location=self.location)
+            Task(
+                name="task1",
+                description="test 1",
+                start_time=start_time,
+                end_time=end_time,
+                location=self.location,
+            )
         )
 
 
 def main():
     ce = CalendarEntry()
-    # ce._write_base_day()
+    ce._write_base_day()
     ce.save_task("9", "12")
 
 
